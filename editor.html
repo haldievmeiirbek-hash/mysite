@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Код Редактор — Браузерде</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .editor-layout{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:1100px;margin:0 auto;height:calc(100vh - 220px);min-height:500px}
+        @media(max-width:768px){.editor-layout{grid-template-columns:1fr;height:auto}}
+        .editor-panel,.output-panel{background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+        .panel-header{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;background:var(--surface2);flex-shrink:0}
+        .panel-title{font-family:'Space Mono',monospace;font-size:.72rem;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase;flex:1}
+        .run-btn{padding:8px 20px;background:#4af7b0;color:#0a1a0a;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:.82rem;font-family:'Space Mono',monospace;transition:all .3s;display:flex;align-items:center;gap:6px}
+        .run-btn:hover{transform:scale(1.05);box-shadow:0 4px 15px rgba(74,247,176,.4)}
+        .run-btn:disabled{opacity:.5;cursor:default;transform:none}
+        .clear-btn{padding:8px 14px;background:transparent;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:.78rem;color:var(--text-muted);transition:all .2s;font-family:'Space Mono',monospace}
+        .clear-btn:hover{border-color:#f74a6a;color:#f74a6a}
+        .editor-inner{display:flex;flex:1;overflow:hidden;position:relative}
+        .line-nums{color:#555;user-select:none;padding:16px 10px 16px 14px;font-family:'Space Mono',monospace;font-size:.83rem;line-height:1.7;background:#0a0a12;border-right:1px solid rgba(255,255,255,.05);text-align:right;min-width:38px;overflow:hidden}
+        .code-editor{flex:1;background:#0a0a12;color:#f8f8f2;font-family:'Space Mono',monospace;font-size:.83rem;line-height:1.7;padding:16px 14px;border:none;outline:none;resize:none;tab-size:4;box-sizing:border-box;overflow-y:auto}
+        .output-area{flex:1;padding:16px 18px;font-family:'Space Mono',monospace;font-size:.83rem;line-height:1.7;overflow-y:auto;white-space:pre-wrap}
+        .out-ok{color:#f8f8f2}.out-err{color:#f74a6a}.out-info{color:#666;font-style:italic}.out-warn{color:#f7c948}
+        .examples-bar{display:flex;gap:6px;flex-wrap:wrap;padding:8px 14px;border-top:1px solid var(--border);background:var(--surface2);flex-shrink:0}
+        .ex-btn{font-size:.68rem;padding:4px 10px;border:1px solid var(--border);border-radius:6px;cursor:pointer;color:var(--text-muted);background:none;font-family:'Space Mono',monospace;transition:all .2s}
+        .ex-btn:hover{border-color:var(--primary);color:var(--primary)}
+        .status-bar{padding:6px 14px;background:#050508;border-top:1px solid rgba(255,255,255,.04);font-family:'Space Mono',monospace;font-size:.65rem;color:#444;display:flex;gap:16px;flex-shrink:0}
+        .status-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px}
+        /* Input dialog */
+        .input-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9998;align-items:center;justify-content:center}
+        .input-overlay.show{display:flex}
+        .input-box{background:var(--surface);border:1px solid var(--primary);border-radius:16px;padding:24px;width:360px;max-width:90vw}
+        .input-box label{display:block;font-size:.85rem;color:var(--text);margin-bottom:10px;font-weight:600}
+        .input-box input{width:100%;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;color:var(--text);font-family:'Space Mono',monospace;font-size:.9rem;outline:none;box-sizing:border-box;transition:border-color .2s}
+        .input-box input:focus{border-color:var(--primary)}
+        .input-box-btns{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
+        .ib-ok{padding:9px 20px;background:var(--primary);color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-family:'DM Sans',sans-serif;font-size:.85rem}
+    </style>
+</head>
+<body>
+<div class="progress-bar" id="progressBar"></div>
+<nav class="navbar">
+    <a href="index.html" class="nav-logo">🐍 PyLearn KZ</a>
+    <div class="nav-links">
+        <a href="index.html" class="nav-link">Басты бет</a>
+        <a href="sabaq.html" class="nav-link">Сабақ</a>
+        <a href="practice.html" class="nav-link">Практика</a>
+        <a href="editor.html" class="nav-link active">Редактор</a>
+        <a href="chatbot.html" class="nav-link highlight">🤖 AI Чат</a>
+    </div>
+    <div class="nav-right">
+        <button class="dark-mode-toggle" id="dmt"><span id="mi">☀️</span></button>
+        <button class="hamburger" onclick="document.getElementById('mm').classList.toggle('open')">☰</button>
+    </div>
+</nav>
+<div class="mobile-menu" id="mm">
+    <a href="index.html" class="nav-link">Басты бет</a>
+    <a href="editor.html" class="nav-link active">Редактор</a>
+</div>
+
+<header style="padding:36px 20px 24px">
+    <div class="header-badge" id="engineBadge">● Python · Жүктелуде...</div>
+    <h1>Код Редактор</h1>
+    <p>Python кодын жаз және іске қос</p>
+</header>
+
+<div class="container" style="padding-bottom:40px">
+    <div class="editor-layout">
+        <!-- EDITOR -->
+        <div class="editor-panel">
+            <div class="panel-header">
+                <span class="panel-title">⌨️ Python Editor</span>
+                <button class="clear-btn" onclick="clearEditor()">Тазалау</button>
+                <button class="run-btn" id="runBtn" onclick="runCode()">▶ Іске қос</button>
+            </div>
+            <div class="editor-inner">
+                <div class="line-nums" id="lineNums">1</div>
+                <textarea class="code-editor" id="codeEditor" spellcheck="false"
+                    oninput="updateLineNums()" onkeydown="handleKey(event)"># Сәлем, Қазақстан!
+print("Сәлем, Қазақстан! 🇰🇿")
+print("Python үйренемін 🐍")
+
+аты = "Айгерім"
+жас = 14
+print(f"{аты} — {жас} жастағы Python оқушысы!")
+</textarea>
+            </div>
+            <div class="examples-bar">
+                <span style="font-size:.65rem;color:var(--text-muted);font-family:'Space Mono',monospace;align-self:center">МЫСАЛДАР:</span>
+                <button class="ex-btn" onclick="loadEx(0)">Сәлем</button>
+                <button class="ex-btn" onclick="loadEx(1)">Цикл</button>
+                <button class="ex-btn" onclick="loadEx(2)">Шарт</button>
+                <button class="ex-btn" onclick="loadEx(3)">Функция</button>
+                <button class="ex-btn" onclick="loadEx(4)">Математика</button>
+                <button class="ex-btn" onclick="loadEx(5)">Тізім</button>
+                <button class="ex-btn" onclick="loadEx(6)">Input</button>
+            </div>
+            <div class="status-bar">
+                <span><span class="status-dot" id="engineDot" style="background:#f7c948"></span><span id="engineStatus">Жүктелуде...</span></span>
+                <span id="lineInfo">1-жол</span>
+                <span>Ctrl+Enter — іске қос</span>
+            </div>
+        </div>
+
+        <!-- OUTPUT -->
+        <div class="output-panel">
+            <div class="panel-header">
+                <span class="panel-title">📤 Нәтиже</span>
+                <button class="clear-btn" onclick="clearOutput()">Тазалау</button>
+            </div>
+            <div class="output-area" id="outputArea">
+                <span class="out-info">▶ Кодты іске қосыңыз...</span>
+            </div>
+        </div>
+    </div>
+
+    <div style="text-align:center;margin-top:20px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <a href="index.html" class="back-btn">← Басты бет</a>
+        <a href="chatbot.html" class="back-btn" style="border-color:rgba(124,106,247,.4);color:var(--primary)">🤖 AI Сұрау</a>
+    </div>
+</div>
+
+<!-- INPUT DIALOG (input() симуляциясы) -->
+<div class="input-overlay" id="inputOverlay">
+    <div class="input-box">
+        <label id="inputPromptLabel">Мәнді енгізіңіз:</label>
+        <input type="text" id="inputField" onkeydown="if(event.key==='Enter')resolveInput()">
+        <div class="input-box-btns">
+            <button class="ib-ok" onclick="resolveInput()">OK →</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// EXAMPLES
+// ═══════════════════════════════════════
+const EXAMPLES = [
+`# Сәлем, Қазақстан!
+print("Сәлем, Қазақстан! 🇰🇿")
+print("Python үйренемін 🐍")
+
+аты = "Айгерім"
+жас = 14
+print(f"{аты} — {жас} жастағы Python оқушысы!")`,
+
+`# For цикл
+for i in range(1, 11):
+    print(f"{i} × 7 = {i * 7}")`,
+
+`# If-elif-else
+баға = 87
+
+if баға >= 90:
+    print("A — Үздік!")
+elif баға >= 75:
+    print("B — Жақсы!")
+elif баға >= 50:
+    print("C — Қанағаттанарлық")
+else:
+    print("F — Қайта тапсыр")`,
+
+`# Функция
+def factorial(n):
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
+
+for i in range(1, 8):
+    print(f"{i}! = {factorial(i)}")`,
+
+`# Математика
+import math
+
+print(f"π = {math.pi:.4f}")
+print(f"√144 = {math.sqrt(144)}")
+print(f"2^10 = {2**10}")
+print(f"sin(90°) = {math.sin(math.radians(90)):.1f}")
+print(f"log(100) = {math.log10(100)}")`,
+
+`# Тізімдермен жұмыс
+сандар = [3, 17, 8, 42, 5, 1, 99, 23]
+
+print("Тізім:", сандар)
+print("Максимум:", max(сандар))
+print("Минимум:", min(сандар))
+print("Сума:", sum(сандар))
+print("Реттелген:", sorted(сандар))
+
+жұптар = [x for x in сандар if x % 2 == 0]
+print("Жұп сандар:", жұптар)`,
+
+`# Input() мысалы
+аты = input("Атыңызды енгізіңіз: ")
+print(f"Сәлем, {аты}! 👋")
+
+сан = int(input("Бүтін сан енгізіңіз: "))
+print(f"{сан} санының квадраты: {сан ** 2}")`
+];
+
+// ═══════════════════════════════════════
+// INPUT DIALOG — input() simulation
+// ═══════════════════════════════════════
+let inputResolve = null;
+
+function askInput(prompt) {
+    return new Promise(resolve => {
+        inputResolve = resolve;
+        document.getElementById('inputPromptLabel').textContent = prompt || 'Мәнді енгізіңіз:';
+        document.getElementById('inputField').value = '';
+        document.getElementById('inputOverlay').classList.add('show');
+        setTimeout(() => document.getElementById('inputField').focus(), 50);
+    });
+}
+
+function resolveInput() {
+    const val = document.getElementById('inputField').value;
+    document.getElementById('inputOverlay').classList.remove('show');
+    if (inputResolve) { inputResolve(val); inputResolve = null; }
+}
+
+// ═══════════════════════════════════════
+// PYTHON INTERPRETER — Skulpt-based
+// ═══════════════════════════════════════
+let skulptReady = false;
+let pyodideReady = false;
+let pyodide = null;
+let outputLines = [];
+
+function appendOutput(text, cls) {
+    outputLines.push({ text, cls });
+    renderOutput();
+}
+
+function renderOutput() {
+    const el = document.getElementById('outputArea');
+    if (!outputLines.length) {
+        el.innerHTML = '<span class="out-info">▶ Кодты іске қосыңыз...</span>';
+        return;
+    }
+    el.innerHTML = outputLines.map(l =>
+        `<div class="out-${l.cls||'ok'}">${esc(l.text)}</div>`
+    ).join('');
+    el.scrollTop = el.scrollHeight;
+}
+
+function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Load Skulpt (lightweight, ~500KB) ──
+function loadSkulpt() {
+    setStatus('loading', 'Skulpt жүктелуде...');
+    const s1 = document.createElement('script');
+    s1.src = 'https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js';
+    s1.onload = () => {
+        const s2 = document.createElement('script');
+        s2.src = 'https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js';
+        s2.onload = () => {
+            skulptReady = true;
+            setStatus('ready', 'Skulpt дайын ✓');
+            document.getElementById('engineBadge').textContent = '● Python · Skulpt · Дайын';
+            document.getElementById('runBtn').disabled = false;
+        };
+        s2.onerror = () => loadPyodideFallback();
+        document.head.appendChild(s2);
+    };
+    s1.onerror = () => loadPyodideFallback();
+    document.head.appendChild(s1);
+}
+
+// ── Load Pyodide as fallback ──
+function loadPyodideFallback() {
+    setStatus('loading', 'Pyodide жүктелуде...');
+    document.getElementById('engineBadge').textContent = '● Python · Pyodide · Жүктелуде...';
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js';
+    s.onload = async () => {
+        try {
+            pyodide = await loadPyodide({ indexURL: 'https://cdn.jsdelivr.net/pyodide/v0.25.1/full/' });
+            pyodideReady = true;
+            setStatus('ready', 'Pyodide дайын ✓');
+            document.getElementById('engineBadge').textContent = '● Python · Pyodide · Дайын';
+            document.getElementById('runBtn').disabled = false;
+        } catch(e) {
+            useSimpleInterpreter();
+        }
+    };
+    s.onerror = () => useSimpleInterpreter();
+    document.head.appendChild(s);
+}
+
+function useSimpleInterpreter() {
+    setStatus('fallback', 'Жеңілдетілген режим');
+    document.getElementById('engineBadge').textContent = '● Python · Жеңілдетілген режим';
+    document.getElementById('runBtn').disabled = false;
+}
+
+function setStatus(state, msg) {
+    const dot = document.getElementById('engineDot');
+    const txt = document.getElementById('engineStatus');
+    const colors = { loading:'#f7c948', ready:'#4af7b0', error:'#f74a6a', fallback:'#f7c948' };
+    if (dot) dot.style.background = colors[state] || '#666';
+    if (txt) txt.textContent = msg;
+}
+
+// ═══════════════════════════════════════
+// RUN CODE
+// ═══════════════════════════════════════
+async function runCode() {
+    const code = document.getElementById('codeEditor').value;
+    outputLines = [];
+    renderOutput();
+    document.getElementById('runBtn').disabled = true;
+
+    if (skulptReady) {
+        await runSkulpt(code);
+    } else if (pyodideReady) {
+        await runPyodide(code);
+    } else {
+        runSimple(code);
+    }
+
+    document.getElementById('runBtn').disabled = false;
+}
+
+// ── Skulpt runner (supports input()!) ──
+async function runSkulpt(code) {
+    function builtinRead(x) {
+        if (Sk.builtinFiles === undefined || Sk.builtinFiles["files"][x] === undefined)
+            throw "File not found: '" + x + "'";
+        return Sk.builtinFiles["files"][x];
+    }
+
+    Sk.configure({
+        output: (text) => {
+            if (text !== '\n') appendOutput(text.replace(/\n$/, ''), 'ok');
+        },
+        read: builtinRead,
+        inputfun: (prompt) => askInput(prompt),
+        inputfunTakesPrompt: true,
+        __future__: Sk.python3,
+    });
+
+    try {
+        await Sk.misceval.asyncToPromise(() =>
+            Sk.importMainWithBody('<stdin>', false, code, true)
+        );
+        if (!outputLines.length) appendOutput('✓ Код орындалды (шығару жоқ)', 'info');
+    } catch(e) {
+        const msg = e.toString().replace('undefined: ', '');
+        appendOutput('❌ ' + msg, 'err');
+    }
+}
+
+// ── Pyodide runner ──
+async function runPyodide(code) {
+    const lines = [];
+    pyodide.setStdout({ batched: s => lines.push({t:'ok',v:s}) });
+    pyodide.setStderr({ batched: s => lines.push({t:'err',v:s}) });
+
+    // Handle input() in pyodide via JS prompt replacement
+    pyodide.globals.set('_js_input', (prompt) => {
+        return window.prompt(prompt || '') || '';
+    });
+    const wrappedCode = `
+import builtins
+builtins.input = lambda p='': __import__('js')._js_input(p)
+` + code;
+
+    try {
+        await pyodide.runPythonAsync(wrappedCode);
+        if (!lines.length) appendOutput('✓ Код орындалды (шығару жоқ)', 'info');
+        else lines.forEach(l => appendOutput(l.v, l.t));
+    } catch(e) {
+        appendOutput('❌ ' + e.message, 'err');
+    }
+}
+
+// ── Simple fallback ──
+function runSimple(code) {
+    appendOutput('⚠️ Python қозғалтқышы жүктелмеді. Интернет байланысын тексеріңіз.', 'warn');
+    appendOutput('Немесе төмендегі онлайн IDE-лерді пайдаланыңыз:', 'info');
+    appendOutput('• replit.com   • python.org/shell   • trinket.io', 'info');
+
+    // Try to at least run print-only code
+    const out = [];
+    const vars = {};
+    try {
+        code.split('\n').forEach(line => {
+            const t = line.trim();
+            if (!t || t.startsWith('#')) return;
+            const pm = t.match(/^print\((.+)\)$/s);
+            if (pm) {
+                let v = pm[1].trim();
+                v = v.replace(/f["'](.+?)["']/g, (_, s) =>
+                    s.replace(/\{([^}]+)\}/g, (__, k) => vars[k.trim()] ?? k));
+                v = v.replace(/^["'](.*)["']$/, '$1');
+                out.push(vars[v] !== undefined ? String(vars[v]) : v);
+                return;
+            }
+            const vm = t.match(/^(\w+)\s*=\s*(.+)$/);
+            if (vm) {
+                let val = vm[2].trim().replace(/^["'](.*)["']$/, '$1');
+                vars[vm[1]] = isNaN(val) ? val : Number(val);
+            }
+        });
+        if (out.length) {
+            appendOutput('--- Жеңілдетілген нәтиже ---', 'warn');
+            out.forEach(l => appendOutput(l, 'ok'));
+        }
+    } catch(e) {}
+}
+
+// ═══════════════════════════════════════
+// EDITOR HELPERS
+// ═══════════════════════════════════════
+function clearEditor() {
+    document.getElementById('codeEditor').value = '';
+    updateLineNums();
+}
+
+function clearOutput() {
+    outputLines = [];
+    renderOutput();
+}
+
+function updateLineNums() {
+    const lines = document.getElementById('codeEditor').value.split('\n').length;
+    document.getElementById('lineNums').innerHTML =
+        Array.from({length: lines}, (_, i) => i + 1).join('<br>');
+}
+
+function handleKey(e) {
+    if (e.key === 'Tab') {
+        e.preventDefault();
+        const t = e.target, s = t.selectionStart;
+        t.value = t.value.substring(0, s) + '    ' + t.value.substring(t.selectionEnd);
+        t.selectionStart = t.selectionEnd = s + 4;
+        updateLineNums();
+    }
+    if (e.key === 'Enter' && e.ctrlKey) {
+        e.preventDefault();
+        runCode();
+    }
+    // Update line info
+    setTimeout(() => {
+        const pos = e.target.value.substring(0, e.target.selectionStart).split('\n');
+        document.getElementById('lineInfo').textContent = pos.length + '-жол, ' + pos[pos.length-1].length + '-баған';
+    }, 0);
+}
+
+function loadEx(i) {
+    document.getElementById('codeEditor').value = EXAMPLES[i];
+    updateLineNums();
+    clearOutput();
+}
+
+// dark mode
+const dmt=document.getElementById('dmt'),mi=document.getElementById('mi'),body=document.body;
+if(localStorage.getItem('dark-mode')!=='disabled'){mi.textContent='☀️';}
+else{body.classList.add('light-mode');mi.textContent='🌙';}
+dmt.addEventListener('click',()=>{
+    body.classList.toggle('light-mode');
+    if(body.classList.contains('light-mode')){localStorage.setItem('dark-mode','disabled');mi.textContent='🌙';}
+    else{localStorage.setItem('dark-mode','enabled');mi.textContent='☀️';}
+});
+window.addEventListener('scroll',()=>{
+    const s=(window.scrollY/(document.body.scrollHeight-window.innerHeight))*100;
+    document.getElementById('progressBar').style.width=(s||0)+'%';
+});
+
+updateLineNums();
+document.getElementById('runBtn').disabled = true;
+loadSkulpt(); // Start with lightweight Skulpt
+</script>
+<script src="accessibility.js"></script>
+</body>
+</html>
